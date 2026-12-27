@@ -10,6 +10,7 @@ import com.example.model.RoomMemberInfo
 import com.example.model.RoomPlayerEntry
 import com.example.model.RoomSnapshot
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -21,6 +22,7 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
@@ -50,32 +52,42 @@ data class CloudRoomSummary(
 )
 
 class CloudRoomRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth? = safeAuth()
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        db = safeFirestore(context),
+        auth = safeAuth(context)
     )
 
+    val isAvailable: Boolean
+        get() = db != null && auth != null
+
+    private fun requireDb(): FirebaseFirestore {
+        return db
+            ?: throw IllegalStateException("Online Cloud Rooms require Firebase config (google-services.json). Use Local Wi-Fi Rooms instead.")
+    }
+
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        val firebaseAuth = auth
+            ?: throw IllegalStateException("Online Cloud Rooms require Firebase config (google-services.json). Use Local Wi-Fi Rooms instead.")
+        return firebaseAuth.currentUser?.uid
             ?: throw IllegalStateException("Please sign in with Google to use Online Cloud Rooms.")
     }
 
     private fun currentDisplayName(): String {
-        val raw = auth.currentUser?.displayName?.trim()
+        val raw = auth?.currentUser?.displayName?.trim()
         return if (!raw.isNullOrBlank()) raw.take(60) else "Player"
     }
 
     suspend fun createRoom(initialSnapshot: RoomSnapshot): Result<String> {
         var roomPath = "rooms"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val name = currentDisplayName()
             val code = findUnusedCode()
-            val docRef = db.collection("rooms").document(code)
+            val docRef = firestore.collection("rooms").document(code)
             roomPath = docRef.path
 
             val payload = buildSnapshotFields(initialSnapshot).toMutableMap()
@@ -120,9 +132,10 @@ class CloudRoomRepository(
         }
         val path = "rooms/$code"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val name = currentDisplayName()
-            val docRef = db.collection("rooms").document(code)
+            val docRef = firestore.collection("rooms").document(code)
             val snap = docRef.get().await()
             if (!snap.exists()) {
                 return Result.failure(IllegalStateException("Room $code not found."))
@@ -182,6 +195,7 @@ class CloudRoomRepository(
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val name = currentDisplayName()
             val updates = buildSnapshotFields(snapshot).toMutableMap()
@@ -190,7 +204,7 @@ class CloudRoomRepository(
             updates["version"] = nextVersion.coerceIn(1L, 1_000_000L)
             updates["updatedAt"] = FieldValue.serverTimestamp()
 
-            db.collection("rooms").document(code).update(updates).await()
+            firestore.collection("rooms").document(code).update(updates).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -208,8 +222,9 @@ class CloudRoomRepository(
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            db.collection("rooms").document(code).update(
+            firestore.collection("rooms").document(code).update(
                 mapOf(
                     "openScoring" to openScoring,
                     "updatedByUid" to uid,
@@ -236,8 +251,9 @@ class CloudRoomRepository(
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code/members/$memberUid"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val roomRef = db.collection("rooms").document(code)
+            val roomRef = firestore.collection("rooms").document(code)
             val memberRef = roomRef.collection("members").document(memberUid)
 
             memberRef.update(
@@ -271,8 +287,9 @@ class CloudRoomRepository(
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code"
         return try {
-            val uid = auth.currentUser?.uid ?: return Result.success(Unit)
-            val roomRef = db.collection("rooms").document(code)
+            val firestore = db ?: return Result.success(Unit)
+            val uid = auth?.currentUser?.uid ?: return Result.success(Unit)
+            val roomRef = firestore.collection("rooms").document(code)
             if (isHost) {
                 roomRef.update(
                     mapOf(
@@ -301,9 +318,10 @@ class CloudRoomRepository(
     }
 
     fun observeRoom(roomCode: String): Flow<CloudRoomData?> {
+        val firestore = db ?: return emptyFlow()
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code"
-        return db.collection("rooms").document(code)
+        return firestore.collection("rooms").document(code)
             .snapshots()
             .map { snapshot ->
                 if (!snapshot.exists()) null else parseRoomSnapshot(snapshot)
@@ -313,7 +331,7 @@ class CloudRoomRepository(
                     .filterIsInstance<FirebaseFirestoreException>()
                     .firstOrNull()
                 if (fsError == null && error is CancellationException) throw error
-                if (auth.currentUser != null) {
+                if (auth?.currentUser != null) {
                     handleFirestoreError(fsError ?: error, OperationType.GET, path)
                 }
                 throw error
@@ -321,9 +339,10 @@ class CloudRoomRepository(
     }
 
     fun observeMembersForHost(roomCode: String, hostUid: String): Flow<List<RoomMemberInfo>> {
+        val firestore = db ?: return emptyFlow()
         val code = RoomCodeGenerator.normalize(roomCode)
         val path = "rooms/$code/members"
-        return db.collection("rooms").document(code).collection("members")
+        return firestore.collection("rooms").document(code).collection("members")
             .whereEqualTo("hostUid", hostUid)
             .snapshots()
             .map { querySnap ->
@@ -341,7 +360,7 @@ class CloudRoomRepository(
                     .filterIsInstance<FirebaseFirestoreException>()
                     .firstOrNull()
                 if (fsError == null && error is CancellationException) throw error
-                if (auth.currentUser?.uid == hostUid) {
+                if (auth?.currentUser?.uid == hostUid) {
                     handleFirestoreError(fsError ?: error, OperationType.LIST, path)
                 }
                 throw error
@@ -349,8 +368,9 @@ class CloudRoomRepository(
     }
 
     fun observeMyRooms(uid: String): Flow<List<CloudRoomSummary>> {
+        val firestore = db ?: return emptyFlow()
         val path = "rooms"
-        return db.collection("rooms")
+        return firestore.collection("rooms")
             .whereArrayContains("memberUids", uid)
             .snapshots()
             .map { querySnap ->
@@ -375,7 +395,7 @@ class CloudRoomRepository(
                     .filterIsInstance<FirebaseFirestoreException>()
                     .firstOrNull()
                 if (fsError == null && error is CancellationException) throw error
-                if (auth.currentUser?.uid == uid) {
+                if (auth?.currentUser?.uid == uid) {
                     handleFirestoreError(fsError ?: error, OperationType.LIST, path)
                 }
                 throw error
@@ -383,12 +403,33 @@ class CloudRoomRepository(
     }
 
     private suspend fun findUnusedCode(): String {
+        val firestore = requireDb()
         repeat(5) {
             val candidate = RoomCodeGenerator.generate(6)
-            val existing = db.collection("rooms").document(candidate).get().await()
+            val existing = firestore.collection("rooms").document(candidate).get().await()
             if (!existing.exists()) return candidate
         }
         return RoomCodeGenerator.generate(7)
+    }
+
+    companion object {
+        private fun safeAuth(context: Context? = null): FirebaseAuth? {
+            return runCatching {
+                if (context != null && FirebaseApp.getApps(context.applicationContext).isEmpty()) {
+                    return null
+                }
+                Firebase.auth
+            }.getOrNull()
+        }
+
+        private fun safeFirestore(context: Context): FirebaseFirestore? {
+            return runCatching {
+                val appContext = context.applicationContext
+                if (FirebaseApp.getApps(appContext).isEmpty()) return null
+                val dbId = appContext.getString(R.string.firestore_database_id)
+                FirebaseFirestore.getInstance(dbId)
+            }.getOrNull()
+        }
     }
 
     private fun buildSnapshotFields(snapshot: RoomSnapshot): Map<String, Any?> {

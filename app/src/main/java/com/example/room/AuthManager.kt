@@ -14,6 +14,8 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -38,7 +40,11 @@ fun attemptSilentGoogleSignIn(
     onSuccess: () -> Unit = {},
     onUnauthenticated: () -> Unit = {}
 ) {
-    if (Firebase.auth.currentUser != null) {
+    val firebaseAuth = safeFirebaseAuth(context) ?: run {
+        onUnauthenticated()
+        return
+    }
+    if (firebaseAuth.currentUser != null) {
         onSuccess()
         return
     }
@@ -64,7 +70,7 @@ fun attemptSilentGoogleSignIn(
             val credential = credentialManager.getCredential(activity, request).credential
             if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+                firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
                 onSuccess()
             } else {
                 onUnauthenticated()
@@ -89,6 +95,10 @@ fun launchInteractiveGoogleSignIn(
         onError("Unable to launch Google Sign-In without an Activity context.")
         return
     }
+    val firebaseAuth = safeFirebaseAuth(context) ?: run {
+        onError("Firebase is not configured in this build (missing google-services.json). Use Local Wi-Fi Rooms instead.")
+        return
+    }
     val clientId = resolveWebClientId(context) ?: run {
         onError("Google Sign-In is not configured in this build (missing google-services.json).")
         return
@@ -103,7 +113,7 @@ fun launchInteractiveGoogleSignIn(
             val credential = credentialManager.getCredential(activity, request).credential
             if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+                firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
                 onSuccess()
             } else {
                 onError("Unexpected credential type received.")
@@ -138,11 +148,18 @@ fun signOutFromGoogle(
             } catch (e: Exception) {
                 Log.w(AUTH_TAG, "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { Firebase.auth.signOut() }
                 onComplete()
             }
         }
     }
+}
+
+private fun safeFirebaseAuth(context: Context): FirebaseAuth? {
+    return runCatching {
+        if (FirebaseApp.getApps(context.applicationContext).isEmpty()) return null
+        Firebase.auth
+    }.getOrNull()
 }
 
 private fun resolveWebClientId(context: Context): String? {

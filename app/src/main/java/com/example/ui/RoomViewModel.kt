@@ -38,11 +38,11 @@ private const val ROOM_VM_TAG = "RoomViewModel"
 class RoomViewModel(
     private val cloudRepository: CloudRoomRepository,
     private val nsdHelper: LocalWifiNsdHelper,
-    private val auth: FirebaseAuth = Firebase.auth,
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull(),
     private val fontBytesProvider: ((String) -> ByteArray?)? = null
 ) : ViewModel() {
 
-    private val _currentUser = MutableStateFlow<FirebaseUser?>(auth.currentUser)
+    private val _currentUser = MutableStateFlow<FirebaseUser?>(auth?.currentUser)
     val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
 
     private val _roomSession = MutableStateFlow(ActiveRoomSession())
@@ -87,8 +87,8 @@ class RoomViewModel(
     }
 
     init {
-        auth.addAuthStateListener(authListener)
-        auth.currentUser?.uid?.let { startObservingMyRooms(it) }
+        auth?.addAuthStateListener(authListener)
+        auth?.currentUser?.uid?.let { startObservingMyRooms(it) }
     }
 
     fun refreshLocalIp() {
@@ -109,6 +109,10 @@ class RoomViewModel(
     // =========================================================================
 
     fun createCloudRoom(initialSnapshot: RoomSnapshot) {
+        if (!cloudRepository.isAvailable || auth == null) {
+            _statusMessage.tryEmit("Cloud Rooms require Firebase config in this build. Use Local Wi-Fi Rooms instead.")
+            return
+        }
         val user = auth.currentUser
         if (user == null) {
             _statusMessage.tryEmit("Sign in with Google first to create an online room.")
@@ -142,6 +146,10 @@ class RoomViewModel(
     }
 
     fun joinCloudRoom(rawCode: String) {
+        if (!cloudRepository.isAvailable || auth == null) {
+            _statusMessage.tryEmit("Cloud Rooms require Firebase config in this build. Use Local Wi-Fi Rooms instead.")
+            return
+        }
         val user = auth.currentUser
         if (user == null) {
             _statusMessage.tryEmit("Sign in with Google first to join an online room.")
@@ -193,7 +201,7 @@ class RoomViewModel(
         cloudRoomJob = viewModelScope.launch {
             try {
                 cloudRepository.observeRoom(roomCode).collect { room ->
-                    val uid = auth.currentUser?.uid ?: return@collect
+                    val uid = auth?.currentUser?.uid ?: return@collect
                     if (room == null) {
                         _statusMessage.tryEmit("Room $roomCode was closed.")
                         leaveActiveRoomInternal(silent = true)
@@ -543,7 +551,7 @@ class RoomViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        auth.removeAuthStateListener(authListener)
+        auth?.removeAuthStateListener(authListener)
         cancelCloudJobs()
         myRoomsJob?.cancel()
         nsdHelper.stopAdvertising()
