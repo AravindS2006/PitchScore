@@ -64,19 +64,29 @@ jobs:
           VERSION_CODE: ${{ steps.ver.outputs.code }}
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           trap 'rm -f my-upload-key.jks' EXIT
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > my-upload-key.jks
             export KEYSTORE_PATH="${PWD}/my-upload-key.jks"
             ./gradlew :app:assembleRelease --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release.apk "PitchScore-${RELEASE_TAG}.apk"
           else
-            if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-              base64 --decode debug.keystore.base64 > debug.keystore
+            if [ ! -f debug.keystore ]; then
+              if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+                printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > debug.keystore
+              elif [ -f debug.keystore.base64 ]; then
+                tr -d '\r\n' < debug.keystore.base64 | base64 --decode > debug.keystore
+              else
+                keytool -genkeypair -v -keystore debug.keystore \
+                  -storepass android -alias androiddebugkey -keypass android \
+                  -keyalg RSA -keysize 2048 -validity 10000 \
+                  -dname "CN=Android Debug,O=Android,C=US"
+              fi
             fi
             ./gradlew :app:assembleDebug --no-daemon --stacktrace
             cp app/build/outputs/apk/debug/app-debug.apk "PitchScore-${RELEASE_TAG}.apk"
