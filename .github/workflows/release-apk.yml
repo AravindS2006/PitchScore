@@ -27,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 50
+          fetch-depth: 1
 
       - name: Resolve version
         id: ver
@@ -63,17 +63,23 @@ jobs:
           VERSION_NAME: ${{ steps.ver.outputs.name }}
           VERSION_CODE: ${{ steps.ver.outputs.code }}
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
         run: |
           chmod +x gradlew
           trap 'rm -f my-upload-key.jks' EXIT
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          GRADLE_FLAGS="--no-daemon --parallel --build-cache --configure-on-demand"
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > my-upload-key.jks
             export KEYSTORE_PATH="${PWD}/my-upload-key.jks"
-            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            ./gradlew :app:assembleRelease $GRADLE_FLAGS
             cp app/build/outputs/apk/release/app-release.apk "PitchScore-${RELEASE_TAG}.apk"
           else
             if [ ! -f debug.keystore ]; then
@@ -82,13 +88,13 @@ jobs:
               elif [ -f debug.keystore.base64 ]; then
                 tr -d '\r\n' < debug.keystore.base64 | base64 --decode > debug.keystore
               else
-                keytool -genkeypair -v -keystore debug.keystore \
+                keytool -genkeypair -keystore debug.keystore \
                   -storepass android -alias androiddebugkey -keypass android \
                   -keyalg RSA -keysize 2048 -validity 10000 \
                   -dname "CN=Android Debug,O=Android,C=US"
               fi
             fi
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug $GRADLE_FLAGS
             cp app/build/outputs/apk/debug/app-debug.apk "PitchScore-${RELEASE_TAG}.apk"
           fi
 
