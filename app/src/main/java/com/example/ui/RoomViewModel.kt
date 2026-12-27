@@ -93,8 +93,8 @@ class RoomViewModel(
                 .onSuccess { port ->
                     wifiServer = server
                     localVersion = 1L
-                    val ip = LocalNetworkUtils.getLocalIpv4Address() ?: "127.0.0.1"
-                    val url = "http://$ip:$port"
+                    val lanIp = LocalNetworkUtils.getLocalIpv4Address()
+                    val url = if (lanIp != null) "http://$lanIp:$port" else "http://127.0.0.1:$port"
                     nsdHelper.advertiseRoom(code, initialSnapshot.matchTitle, safeHost, port)
                     _roomSession.value = ActiveRoomSession(
                         transport = RoomTransport.LOCAL_WIFI,
@@ -108,7 +108,11 @@ class RoomViewModel(
                         version = 1L,
                         members = server.getMembersSnapshot()
                     )
-                    _statusMessage.tryEmit("Wi-Fi Room ready at $ip:$port")
+                    if (lanIp != null) {
+                        _statusMessage.tryEmit("Wi-Fi Room ready at $lanIp:$port")
+                    } else {
+                        _statusMessage.tryEmit("Server started! Connect to Wi-Fi or turn on Hotspot so others can join.")
+                    }
                 }
                 .onFailure { err ->
                     _statusMessage.tryEmit(err.localizedMessage ?: "Failed to host Wi-Fi room.")

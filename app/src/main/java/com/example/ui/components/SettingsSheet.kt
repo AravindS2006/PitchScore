@@ -105,8 +105,8 @@ fun MatchSettingsSheet(
             SectionHeader("LIVE ROOMS & SHARING")
             SettingNavRow(
                 icon = Icons.Filled.Groups,
-                title = "Live Rooms (Cloud & Wi-Fi)",
-                subtitle = "Let others watch or co-score together for free",
+                title = "Local Wi-Fi Rooms",
+                subtitle = "Share live score or co-score on the same Wi-Fi",
                 iconTint = c.fourStart,
                 onClick = {
                     onDismiss()

@@ -135,34 +135,8 @@ class ScoreboardViewModel(
             _events.tryEmit(ScoreboardEvent.Haptic(HapticCue.LIGHT_TAP))
             return
         }
-        if (prev.trackPlayers) {
-            when {
-                prev.strikerName.isBlank() -> {
-                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Striker before scoring"))
-                    _events.tryEmit(
-                        ScoreboardEvent.PromptNextBatter(
-                            isNonStrikerSlot = false,
-                            promptBowlerAfter = prev.bowlerName.isBlank()
-                        )
-                    )
-                    return
-                }
-                prev.nonStrikerName.isBlank() -> {
-                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Non-Striker before scoring"))
-                    _events.tryEmit(
-                        ScoreboardEvent.PromptNextBatter(
-                            isNonStrikerSlot = true,
-                            promptBowlerAfter = prev.bowlerName.isBlank()
-                        )
-                    )
-                    return
-                }
-                prev.bowlerName.isBlank() -> {
-                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Bowler before scoring"))
-                    _events.tryEmit(ScoreboardEvent.PromptNextBowler)
-                    return
-                }
-            }
+        if (prev.trackPlayers && emitMissingLineupPromptIfNeeded(prev, showHint = true)) {
+            return
         }
         val runsAdded = event.runsForRule(
             wideAddsExtra = prev.wideAddsExtra,
@@ -339,8 +313,50 @@ class ScoreboardViewModel(
                 )
             )
         }
-        _liveState.update { it.copy(trackPlayers = enabling) }
+        val updated = current.copy(trackPlayers = enabling)
+        _liveState.value = updated
         persistCurrent()
+        if (enabling) {
+            emitMissingLineupPromptIfNeeded(updated, showHint = false)
+        }
+    }
+
+    private fun emitMissingLineupPromptIfNeeded(state: LiveMatchState, showHint: Boolean): Boolean {
+        if (!state.trackPlayers || state.isInningsComplete) return false
+        return when {
+            state.strikerName.isBlank() -> {
+                if (showHint) {
+                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Striker, Non-Striker & Bowler first"))
+                }
+                _events.tryEmit(
+                    ScoreboardEvent.PromptNextBatter(
+                        isNonStrikerSlot = false,
+                        promptBowlerAfter = state.bowlerName.isBlank()
+                    )
+                )
+                true
+            }
+            state.nonStrikerName.isBlank() -> {
+                if (showHint) {
+                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Non-Striker before scoring"))
+                }
+                _events.tryEmit(
+                    ScoreboardEvent.PromptNextBatter(
+                        isNonStrikerSlot = true,
+                        promptBowlerAfter = state.bowlerName.isBlank()
+                    )
+                )
+                true
+            }
+            state.bowlerName.isBlank() -> {
+                if (showHint) {
+                    _events.tryEmit(ScoreboardEvent.SnackbarMessage("Select Bowler before scoring"))
+                }
+                _events.tryEmit(ScoreboardEvent.PromptNextBowler)
+                true
+            }
+            else -> false
+        }
     }
 
     fun toggleKeepScreenOn() {
@@ -605,6 +621,7 @@ class ScoreboardViewModel(
             ScoreboardEvent.SnackbarMessage("2nd Innings started · Target $chaseTarget (same match)")
         )
         persistCurrent()
+        emitMissingLineupPromptIfNeeded(nextMatch, showHint = false)
     }
 
     /**
@@ -675,6 +692,7 @@ class ScoreboardViewModel(
             ScoreboardEvent.SnackbarMessage("${updated.battingTeamName} batting first · $oversText")
         )
         persistCurrent()
+        emitMissingLineupPromptIfNeeded(updated, showHint = false)
     }
 
     fun saveAndStartNewMatch() {

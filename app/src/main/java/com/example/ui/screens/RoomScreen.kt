@@ -363,6 +363,9 @@ private fun ActiveRoomCard(
 
             if (session.localServerUrl.isNotBlank()) {
                 val ctx = LocalContext.current
+                val isLoopbackOnly = session.localServerUrl.startsWith("http://127.0.0.1")
+                val portPart = session.localServerUrl.substringAfterLast(":").substringBefore("/").toIntOrNull() ?: 47474
+                val previewUrl = if (isHost) "http://127.0.0.1:$portPart" else session.localServerUrl
                 Surface(
                     onClick = onCopyCode,
                     shape = RoundedCornerShape(12.dp),
@@ -387,7 +390,11 @@ private fun ActiveRoomCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Browser live scorecard (tap to copy)",
+                                    text = if (isLoopbackOnly) {
+                                        "Turn on Wi-Fi/Hotspot for other phones"
+                                    } else {
+                                        "Other phones browser URL (tap to copy)"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.heroInkMuted
                                 )
@@ -404,7 +411,7 @@ private fun ActiveRoomCard(
                             onClick = {
                                 runCatching {
                                     ctx.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(session.localServerUrl))
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(previewUrl))
                                     )
                                 }
                             },

@@ -714,25 +714,32 @@ fun ScoreboardScreen(
             excludeName = state.nonStrikerName,
             onSelect = { name ->
                 onSelectStriker(name)
-                if (pendingBowlerAfterBatter) {
-                    pendingBowlerAfterBatter = false
-                    showBowlerPicker = true
-                }
-            },
-            onAddAndSelect = { name ->
-                onAddPlayer(name, state.battingTeam) { added ->
-                    onSelectStriker(added)
-                    if (pendingBowlerAfterBatter) {
+                showStrikerPicker = false
+                when {
+                    state.nonStrikerName.isBlank() -> showNonStrikerPicker = true
+                    pendingBowlerAfterBatter || state.bowlerName.isBlank() -> {
                         pendingBowlerAfterBatter = false
                         showBowlerPicker = true
                     }
                 }
             },
+            onAddAndSelect = { name ->
+                onAddPlayer(name, state.battingTeam) { added ->
+                    onSelectStriker(added)
+                    showStrikerPicker = false
+                    when {
+                        state.nonStrikerName.isBlank() -> showNonStrikerPicker = true
+                        pendingBowlerAfterBatter || state.bowlerName.isBlank() -> {
+                            pendingBowlerAfterBatter = false
+                            showBowlerPicker = true
+                        }
+                    }
+                }
+            },
             onDismiss = {
                 showStrikerPicker = false
-                if (pendingBowlerAfterBatter) {
+                if (!showNonStrikerPicker && !showBowlerPicker) {
                     pendingBowlerAfterBatter = false
-                    showBowlerPicker = true
                 }
             }
         )
@@ -746,25 +753,32 @@ fun ScoreboardScreen(
             excludeName = state.strikerName,
             onSelect = { name ->
                 onSelectNonStriker(name)
-                if (pendingBowlerAfterBatter) {
-                    pendingBowlerAfterBatter = false
-                    showBowlerPicker = true
-                }
-            },
-            onAddAndSelect = { name ->
-                onAddPlayer(name, state.battingTeam) { added ->
-                    onSelectNonStriker(added)
-                    if (pendingBowlerAfterBatter) {
+                showNonStrikerPicker = false
+                when {
+                    state.strikerName.isBlank() -> showStrikerPicker = true
+                    pendingBowlerAfterBatter || state.bowlerName.isBlank() -> {
                         pendingBowlerAfterBatter = false
                         showBowlerPicker = true
                     }
                 }
             },
+            onAddAndSelect = { name ->
+                onAddPlayer(name, state.battingTeam) { added ->
+                    onSelectNonStriker(added)
+                    showNonStrikerPicker = false
+                    when {
+                        state.strikerName.isBlank() -> showStrikerPicker = true
+                        pendingBowlerAfterBatter || state.bowlerName.isBlank() -> {
+                            pendingBowlerAfterBatter = false
+                            showBowlerPicker = true
+                        }
+                    }
+                }
+            },
             onDismiss = {
                 showNonStrikerPicker = false
-                if (pendingBowlerAfterBatter) {
+                if (!showStrikerPicker && !showBowlerPicker) {
                     pendingBowlerAfterBatter = false
-                    showBowlerPicker = true
                 }
             }
         )
@@ -774,9 +788,17 @@ fun ScoreboardScreen(
         SelectBowlerSheet(
             state = state,
             bowlingRoster = bowlingRoster,
-            onSelect = onSelectBowler,
+            onSelect = { name ->
+                onSelectBowler(name)
+                showBowlerPicker = false
+                pendingBowlerAfterBatter = false
+            },
             onAddAndSelect = { name ->
-                onAddPlayer(name, state.bowlingTeam) { added -> onSelectBowler(added) }
+                onAddPlayer(name, state.bowlingTeam) { added ->
+                    onSelectBowler(added)
+                    showBowlerPicker = false
+                    pendingBowlerAfterBatter = false
+                }
             },
             onDismiss = { showBowlerPicker = false }
         )

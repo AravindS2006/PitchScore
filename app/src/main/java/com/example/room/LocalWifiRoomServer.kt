@@ -17,11 +17,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
@@ -76,17 +79,26 @@ class LocalWifiRoomServer(
     var boundPort: Int = PITCHSCORE_DEFAULT_PORT
         private set
 
-    fun start(scope: CoroutineScope): Result<Int> {
-        if (running.get()) return Result.success(boundPort)
-        return try {
+    suspend fun start(scope: CoroutineScope): Result<Int> = withContext(Dispatchers.IO) {
+        if (running.get()) return@withContext Result.success(boundPort)
+        try {
+            val wildcard = InetAddress.getByName("0.0.0.0")
             val socket = try {
-                ServerSocket(PITCHSCORE_DEFAULT_PORT).apply { reuseAddress = true }
-            } catch (_: Exception) {
-                ServerSocket(0).apply { reuseAddress = true }
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(wildcard, PITCHSCORE_DEFAULT_PORT), 50)
+                }
+            } catch (e: Exception) {
+                Log.w(SERVER_TAG, "Default port $PITCHSCORE_DEFAULT_PORT busy, falling back to ephemeral port: ${e.message}")
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(wildcard, 0), 50)
+                }
             }
             boundPort = socket.localPort
             serverSocket = socket
             running.set(true)
+            Log.i(SERVER_TAG, "Wi-Fi room server listening on 0.0.0.0:$boundPort")
 
             acceptJob = scope.launch(Dispatchers.IO) {
                 while (isActive && running.get()) {
@@ -98,7 +110,9 @@ class LocalWifiRoomServer(
                     } catch (_: SocketException) {
                         break
                     } catch (e: Exception) {
-                        Log.w(SERVER_TAG, "Accept error: ${e.message}")
+                        if (running.get()) {
+                            Log.w(SERVER_TAG, "Accept error: ${e.message}")
+                        }
                     }
                 }
             }
@@ -168,9 +182,10 @@ class LocalWifiRoomServer(
     }
 
     private fun handleClient(socket: Socket) {
-        socket.soTimeout = 5000
+        socket.soTimeout = 10_000
         try {
             socket.use { s ->
+                s.tcpNoDelay = true
                 val input = BufferedInputStream(s.getInputStream())
                 val requestLine = readLine(input) ?: return
                 val parts = requestLine.split(" ")
@@ -201,6 +216,26 @@ class LocalWifiRoomServer(
                 val uri = Uri.parse("http://localhost$rawTarget")
                 val path = uri.path ?: "/"
                 val out = s.getOutputStream()
+
+                if (method == "OPTIONS") {
+                    sendEmptyResponse(out, 204, "No Content")
+                    return
+                }
+                if (method == "GET" && path == "/favicon.ico") {
+                    sendEmptyResponse(out, 204, "No Content")
+                    return
+                }
+                if (method == "HEAD" && (path == "/" || path == "/index.html")) {
+                    sendBinaryResponse(
+                        out,
+                        200,
+                        "text/html; charset=utf-8",
+                        buildLiveHtmlPage().toByteArray(Charsets.UTF_8),
+                        cacheHeader = "no-store",
+                        includeBody = false
+                    )
+                    return
+                }
 
                 when {
                     method == "GET" && (path == "/" || path == "/index.html") -> {
@@ -284,7 +319,8 @@ class LocalWifiRoomServer(
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(SERVER_TAG, "Client handler error: ${e.message}")
         }
     }
 
@@ -528,15 +564,29 @@ class LocalWifiRoomServer(
         sendBinaryResponse(out, status, contentType, body.toByteArray(Charsets.UTF_8), cacheHeader = "no-store")
     }
 
+    private fun sendEmptyResponse(out: OutputStream, status: Int, statusText: String) {
+        val headers = buildString {
+            append("HTTP/1.1 $status $statusText\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, HEAD, OPTIONS\r\n")
+            append("Access-Control-Allow-Headers: Content-Type\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        out.write(headers.toByteArray(Charsets.UTF_8))
+        out.flush()
+    }
+
     private fun sendBinaryResponse(
         out: OutputStream,
         status: Int,
         contentType: String,
         bytes: ByteArray,
-        cacheHeader: String = "no-store"
+        cacheHeader: String = "no-store",
+        includeBody: Boolean = true
     ) {
         val statusText = when (status) {
             200 -> "OK"
+            204 -> "No Content"
             400 -> "Bad Request"
             403 -> "Forbidden"
             else -> "Not Found"
@@ -550,7 +600,9 @@ class LocalWifiRoomServer(
             append("Connection: close\r\n\r\n")
         }
         out.write(headers.toByteArray(Charsets.UTF_8))
-        out.write(bytes)
+        if (includeBody) {
+            out.write(bytes)
+        }
         out.flush()
     }
 

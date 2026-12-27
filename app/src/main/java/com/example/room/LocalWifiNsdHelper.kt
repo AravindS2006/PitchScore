@@ -16,31 +16,59 @@ const val PITCHSCORE_SERVICE_TYPE = "_pitchscore._tcp."
 const val PITCHSCORE_DEFAULT_PORT = 47474
 
 object LocalNetworkUtils {
+    private val IGNORED_INTERFACE_PREFIXES = listOf(
+        "rmnet", "ccmni", "pdp", "tun", "ppp", "dummy", "v4-", "sit", "ip6", "lo"
+    )
+
     fun getLocalIpv4Address(): String? {
         return try {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-            var fallback: String? = null
+            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList() ?: return null
+            var hotspotIp: String? = null
+            var wifiIp: String? = null
+            var ethIp: String? = null
+            var privateFallback: String? = null
+
             for (intf in interfaces) {
                 if (!intf.isUp || intf.isLoopback) continue
                 val name = intf.name.lowercase()
-                val addrs = intf.inetAddresses
-                for (addr in addrs) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        val ip = addr.hostAddress ?: continue
-                        if (name.contains("wlan") || name.contains("ap") || name.contains("swlan")) {
-                            return ip
+                if (IGNORED_INTERFACE_PREFIXES.any { name.startsWith(it) }) continue
+
+                for (addr in intf.inetAddresses) {
+                    if (addr !is Inet4Address || addr.isLoopbackAddress) continue
+                    val ip = addr.hostAddress ?: continue
+                    if (!isPrivateIpv4(ip)) continue
+
+                    when {
+                        name.contains("ap") || name.contains("swlan") || name.contains("softap") ||
+                            name.contains("tether") || name.contains("rndis") -> {
+                            hotspotIp = ip
                         }
-                        if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
-                            fallback = ip
+                        name.contains("wlan") || name.contains("wifi") -> {
+                            wifiIp = ip
+                        }
+                        name.contains("eth") -> {
+                            ethIp = ip
+                        }
+                        else -> {
+                            privateFallback = ip
                         }
                     }
                 }
             }
-            fallback
+            wifiIp ?: hotspotIp ?: ethIp ?: privateFallback
         } catch (e: Exception) {
             Log.w(NSD_TAG, "Failed to resolve local IP", e)
             null
         }
+    }
+
+    private fun isPrivateIpv4(ip: String): Boolean {
+        if (ip.startsWith("192.168.") || ip.startsWith("10.")) return true
+        if (ip.startsWith("172.")) {
+            val second = ip.substringAfter("172.").substringBefore(".").toIntOrNull() ?: return false
+            return second in 16..31
+        }
+        return false
     }
 }
 
