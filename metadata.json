@@ -1,0 +1,6 @@
+{
+  "name": "PitchScore",
+  "description": "Sun-readable cricket score counter with big buttons, over timeline, target chase tracker, undo, and on-device match history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

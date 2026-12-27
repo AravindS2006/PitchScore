@@ -1,0 +1,93 @@
+<resources>
+    <string name="app_name">PitchScore</string>
+    <string name="default_match_title">Match 1</string>
+
+    <!-- Header & Actions -->
+    <string name="cd_set_target">Set target chase</string>
+    <string name="cd_keep_screen_on">Keep screen awake</string>
+    <string name="cd_toggle_theme">Switch light and dark mode</string>
+    <string name="cd_match_options">Match options</string>
+    <string name="cd_view_all_overs">View all overs</string>
+    <string name="cd_save_new_match">Save and start new match</string>
+    <string name="cd_match_history">Open match history</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_edit_title">Edit match title</string>
+    <string name="cd_delete_match">Delete saved match</string>
+    <string name="cd_close">Close</string>
+
+    <string name="action_target">Target</string>
+    <string name="action_set_target">Set Target</string>
+    <string name="action_clear_target">Clear Target</string>
+    <string name="action_save_and_new">Save &amp; New</string>
+    <string name="action_save_match">Save Match</string>
+    <string name="action_new_match">New Match</string>
+    <string name="action_discard_reset">Reset Only</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_apply_target">Apply</string>
+    <string name="action_continue">Keep Scoring</string>
+    <string name="action_undo">UNDO</string>
+    <string name="action_undo_last_prefix">UNDO LAST</string>
+    <string name="action_no_balls_to_undo">NO BALLS TO UNDO</string>
+
+    <!-- Scoreboard labels -->
+    <string name="label_overs">OVERS</string>
+    <string name="label_crr">CRR</string>
+    <string name="label_rrr">RRR</string>
+    <string name="label_target_short">TGT %1$d</string>
+    <string name="label_this_over">THIS OVER</string>
+    <string name="label_prev_over">OVER %1$d</string>
+    <string name="label_over_runs">%1$d runs</string>
+    <string name="label_extras_summary">Extras: %1$d (Wd %2$d, Nb %3$d)</string>
+    <string name="label_no_balls_yet">Tap a button below to log the first ball</string>
+    <string name="label_need_format">Need %1$d off %2$d</string>
+    <string name="label_need_unlimited">Need %1$d run</string>
+    <string name="label_need_unlimited_plural">Need %1$d runs</string>
+    <string name="label_target_reached">TARGET REACHED!</string>
+    <string name="label_innings_tie">SCORES LEVEL — TIE</string>
+    <string name="label_overs_complete">OVERS COMPLETE</string>
+    <string name="label_all_out">ALL OUT (10 WKTS)</string>
+    <string name="label_chased_by_wkts">Won with %1$d wkts in hand</string>
+    <string name="label_short_by_runs">Short by %1$d runs</string>
+    <string name="label_screen_on_active">Screen On</string>
+
+    <!-- Keypad Labels -->
+    <string name="key_dot_sub">DOT</string>
+    <string name="key_run_sub">RUN</string>
+    <string name="key_runs_sub">RUNS</string>
+    <string name="key_four_sub">FOUR</string>
+    <string name="key_six_sub">SIX</string>
+    <string name="key_wide">WIDE</string>
+    <string name="key_wide_sub">+1 EXTRA</string>
+    <string name="key_no_ball">NO BALL</string>
+    <string name="key_no_ball_sub">+1 EXTRA</string>
+    <string name="key_wicket">WICKET</string>
+    <string name="key_wicket_sub">OUT</string>
+
+    <!-- Sheets & Dialogs -->
+    <string name="title_target_sheet">Target Chase &amp; Match Info</string>
+    <string name="hint_match_title">Match label (e.g. Sunday Park XI)</string>
+    <string name="hint_target_runs">Target score to chase</string>
+    <string name="hint_total_overs">Total overs (optional)</string>
+    <string name="label_quick_overs">Quick overs</string>
+    <string name="title_save_reset_dialog">Finish &amp; start new match?</string>
+    <string name="msg_save_reset_dialog">Save the current score (%1$d/%2$d in %3$s ov) to match history on this phone before clearing the board.</string>
+    <string name="msg_empty_reset_dialog">Clear any match settings and start fresh?</string>
+    <string name="title_match_history">Match History</string>
+    <string name="empty_history_title">No saved matches yet</string>
+    <string name="empty_history_body">Tap Save &amp; New on the scoreboard after a game to keep records right here on your phone.</string>
+    <string name="title_match_detail">Match Summary</string>
+    <string name="title_delete_match">Delete this match?</string>
+    <string name="msg_delete_match">\"%1$s\" (%2$d/%3$d) will be permanently removed from this device.</string>
+    <string name="label_over_breakdown">Over-by-Over</string>
+    <string name="label_final_score">Final Score</string>
+    <string name="label_boundaries">Boundaries</string>
+    <string name="label_saved_toast">Match saved to history</string>
+    <string name="label_error_target">Enter a target of 1 or more</string>
+    <string name="label_error_overs">Enter overs between 1 and 99</string>
+    <string name="label_status_live">LIVE</string>
+    <string name="label_status_chased">CHASED</string>
+    <string name="label_status_complete">DONE</string>
+</resources>
