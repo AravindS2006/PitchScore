@@ -248,25 +248,6 @@ data class InningsSnapshot(
         return obj.toString()
     }
 
-    fun toFirestoreMap(): Map<String, Any> {
-        val map = mutableMapOf<String, Any>(
-            "teamId" to (if (teamId == "B") "B" else "A"),
-            "teamName" to teamName.trim().ifBlank { "Team A" }.take(40),
-            "bowlingTeamName" to bowlingTeamName.trim().ifBlank { "Team B" }.take(40),
-            "deliveries" to deliveries.takeLast(600).map { d ->
-                mapOf(
-                    "e" to d.event.name,
-                    "r" to d.runsAdded.toLong(),
-                    "s" to d.strikerName.take(40),
-                    "ns" to d.nonStrikerName.take(40),
-                    "b" to d.bowlerName.take(40),
-                    "out" to d.dismissedBatterName.take(40)
-                )
-            }
-        )
-        return map
-    }
-
     companion object {
         fun fromJson(raw: String): InningsSnapshot? {
             if (raw.isBlank()) return null
@@ -286,42 +267,6 @@ data class InningsSnapshot(
                     scorecard = MatchScorecardSnapshot.fromJson(scRaw)
                 )
             }.getOrNull()
-        }
-
-        fun fromFirestoreMap(map: Map<*, *>?): InningsSnapshot? {
-            if (map == null) return null
-            val tid = if (map["teamId"] == "B") "B" else "A"
-            val tn = (map["teamName"] as? String)?.ifBlank { if (tid == "A") "Team A" else "Team B" }
-                ?: if (tid == "A") "Team A" else "Team B"
-            val btn = (map["bowlingTeamName"] as? String)?.ifBlank { if (tid == "A") "Team B" else "Team A" }
-                ?: if (tid == "A") "Team B" else "Team A"
-            val deliveriesRaw = map["deliveries"] as? List<*> ?: emptyList<Any>()
-            val deliveries = deliveriesRaw.mapNotNull { entry ->
-                val dm = entry as? Map<*, *> ?: return@mapNotNull null
-                val evName = dm["e"] as? String ?: return@mapNotNull null
-                val ev = DeliveryEvent.entries.firstOrNull { it.name == evName } ?: return@mapNotNull null
-                DeliveryRecord(
-                    event = ev,
-                    runsAdded = (dm["r"] as? Number)?.toInt() ?: ev.defaultRuns,
-                    strikerName = dm["s"] as? String ?: "",
-                    nonStrikerName = dm["ns"] as? String ?: "",
-                    bowlerName = dm["b"] as? String ?: "",
-                    dismissedBatterName = dm["out"] as? String ?: ""
-                )
-            }
-            return InningsSnapshot(
-                teamId = tid,
-                teamName = tn,
-                bowlingTeamName = btn,
-                deliveries = deliveries,
-                scorecard = LiveMatchState(
-                    deliveries = deliveries,
-                    battingTeam = tid,
-                    teamAName = if (tid == "A") tn else btn,
-                    teamBName = if (tid == "B") tn else btn,
-                    trackPlayers = deliveries.any { it.strikerName.isNotBlank() || it.bowlerName.isNotBlank() }
-                ).buildScorecardSnapshot()
-            )
         }
     }
 }

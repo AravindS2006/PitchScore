@@ -22,7 +22,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.MatchRepository
 import com.example.data.PitchScoreDatabase
 import com.example.model.RoomRole
-import com.example.room.CloudRoomRepository
 import com.example.room.LocalWifiNsdHelper
 import com.example.room.ShareUtils
 import com.example.ui.HapticCue
@@ -68,10 +67,8 @@ class MainActivity : ComponentActivity() {
         )
         val factory = ScoreboardViewModelFactory(repository)
 
-        val cloudRoomRepo = CloudRoomRepository(applicationContext)
         val nsdHelper = LocalWifiNsdHelper(applicationContext)
         val roomFactory = RoomViewModelFactory(
-            cloudRepository = cloudRoomRepo,
             nsdHelper = nsdHelper,
             fontBytesProvider = { key ->
                 when (key) {
@@ -95,8 +92,6 @@ class MainActivity : ComponentActivity() {
             val needsMatchSetup by viewModel.needsMatchSetup.collectAsStateWithLifecycle()
 
             val roomSession by roomViewModel.roomSession.collectAsStateWithLifecycle()
-            val currentUser by roomViewModel.currentUser.collectAsStateWithLifecycle()
-            val myCloudRooms by roomViewModel.myCloudRooms.collectAsStateWithLifecycle()
             val discoveredWifiRooms by roomViewModel.discoveredWifiRooms.collectAsStateWithLifecycle()
             val localIpAddress by roomViewModel.localIpAddress.collectAsStateWithLifecycle()
             val roomIsBusy by roomViewModel.isBusy.collectAsStateWithLifecycle()
@@ -282,8 +277,6 @@ class MainActivity : ComponentActivity() {
                             RoomScreen(
                                 liveState = liveState,
                                 roomSession = roomSession,
-                                currentUser = currentUser,
-                                myCloudRooms = myCloudRooms,
                                 discoveredWifiRooms = discoveredWifiRooms,
                                 localIpAddress = localIpAddress,
                                 isBusy = roomIsBusy,
@@ -291,10 +284,6 @@ class MainActivity : ComponentActivity() {
                                 onBack = { currentScreen = AppScreen.SCOREBOARD },
                                 onStartWifiDiscovery = roomViewModel::startWifiDiscovery,
                                 onStopWifiDiscovery = roomViewModel::stopWifiDiscovery,
-                                onCreateCloudRoom = {
-                                    roomViewModel.createCloudRoom(viewModel.buildCurrentSnapshot())
-                                },
-                                onJoinCloudRoom = roomViewModel::joinCloudRoom,
                                 onHostWifiRoom = { hostName ->
                                     roomViewModel.hostLocalWifiRoom(hostName, viewModel.buildCurrentSnapshot())
                                 },
@@ -303,7 +292,6 @@ class MainActivity : ComponentActivity() {
                                 onToggleOpenScoring = roomViewModel::toggleOpenScoring,
                                 onSetMemberCanScore = roomViewModel::setMemberCanScore,
                                 onLeaveOrEndRoom = roomViewModel::leaveOrEndRoom,
-                                onPrepareSignOut = roomViewModel::prepareForSignOut,
                                 onRefreshIp = roomViewModel::refreshLocalIp
                             )
                         }

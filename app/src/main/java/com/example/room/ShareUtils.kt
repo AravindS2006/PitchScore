@@ -55,16 +55,8 @@ object ShareUtils {
         }
         sb.appendLine("4s: ${state.fours}  6s: ${state.sixes}  Extras: ${state.extraRunsTotal} (${state.wides}w ${state.noBalls}n)")
 
-        if (roomSession != null && roomSession.isConnected) {
-            when (roomSession.transport) {
-                RoomTransport.CLOUD -> {
-                    sb.appendLine("Live Room Code: ${roomSession.roomCode} (PitchScore Cloud)")
-                }
-                RoomTransport.LOCAL_WIFI -> {
-                    sb.appendLine("Live Wi-Fi Room: ${roomSession.roomCode} · ${roomSession.localServerUrl}")
-                }
-                RoomTransport.NONE -> Unit
-            }
+        if (roomSession != null && roomSession.isConnected && roomSession.transport == RoomTransport.LOCAL_WIFI) {
+            sb.appendLine("Live Wi-Fi Room: ${roomSession.roomCode} · ${roomSession.localServerUrl}")
         }
         return sb.toString().trim()
     }

@@ -72,7 +72,6 @@ import com.example.model.DeliveryEvent
 import com.example.model.LiveMatchState
 import com.example.model.MatchStatus
 import com.example.model.RoomRole
-import com.example.model.RoomTransport
 import com.example.ui.components.ActivePlayersCard
 import com.example.ui.components.CompletionBanner
 import com.example.ui.components.HeroScoreboardCard
@@ -278,10 +277,8 @@ fun ScoreboardScreen(
                                     }
                                 ) {
                                     Icon(
-                                        imageVector = if (roomSession.transport == RoomTransport.LOCAL_WIFI) {
-                                            Icons.Filled.Wifi
-                                        } else Icons.Filled.Groups,
-                                        contentDescription = "Live Rooms",
+                                        imageVector = Icons.Filled.Wifi,
+                                        contentDescription = "Local Wi-Fi Rooms",
                                         modifier = Modifier.size(21.dp)
                                     )
                                 }
@@ -402,8 +399,7 @@ fun ScoreboardScreen(
                                     )
                                     Text(
                                         text = buildString {
-                                            append(if (roomSession.transport == RoomTransport.LOCAL_WIFI) "WI-FI" else "CLOUD")
-                                            append(" · ${roomSession.roomCode} · ")
+                                            append("WI-FI · ${roomSession.roomCode} · ")
                                             append(
                                                 when {
                                                     roomSession.role == RoomRole.HOST -> "HOST"

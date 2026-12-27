@@ -7,7 +7,6 @@ import java.security.SecureRandom
 
 enum class RoomTransport {
     NONE,
-    CLOUD,
     LOCAL_WIFI
 }
 
@@ -239,9 +238,7 @@ data class ActiveRoomSession(
     val localServerUrl: String = "",
     val lastUpdatedByName: String = "",
     val version: Long = 0L,
-    val members: List<RoomMemberInfo> = emptyList(),
-    val controllerUids: List<String> = emptyList(),
-    val memberUids: List<String> = emptyList()
+    val members: List<RoomMemberInfo> = emptyList()
 ) {
     val isConnected: Boolean get() = transport != RoomTransport.NONE && roomCode.isNotBlank()
     val canControl: Boolean
